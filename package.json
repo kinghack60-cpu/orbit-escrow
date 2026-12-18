@@ -13,10 +13,15 @@
     "demo": "node scripts/demo.mjs",
     "deploy": "node scripts/deploy.mjs",
     "test:contract": "cargo test --manifest-path contracts/escrow/Cargo.toml",
-    "build:contract": "stellar contract build"
+    "build:contract": "stellar contract build",
+    "build:demo": "VITE_BASE=./ npm run build && rm -rf docs/demo && cp -r app/dist docs/demo",
+    "test": "npm test --workspace app"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "^17.5.0",
     "dotenv": "^17.2.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.3.0"
   }
 }
