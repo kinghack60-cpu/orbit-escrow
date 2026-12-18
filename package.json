@@ -1,0 +1,22 @@
+{
+  "name": "orbit-escrow",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "workspaces": [
+    "app"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace app",
+    "build": "npm run build --workspace app",
+    "preview": "npm run preview --workspace app",
+    "demo": "node scripts/demo.mjs",
+    "deploy": "node scripts/deploy.mjs",
+    "test:contract": "cargo test --manifest-path contracts/escrow/Cargo.toml",
+    "build:contract": "stellar contract build"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0",
+    "dotenv": "^17.2.0"
+  }
+}

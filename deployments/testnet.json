@@ -1,0 +1,12 @@
+{
+  "network": "testnet",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "contractId": "CDQ7KKYWT3FF7QSQWYKAAXWYY42G77MX7CWSYO663KNU5GZ7THUXJ5UO",
+  "tokenId": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "tokenSymbol": "XLM (native asset contract)",
+  "wasmHash": "782ff981a8026b393827402bd0dd56e05f3871a89780619a92a59217cbb8339f",
+  "deployTx": "26a7558d94fcc282243a581797b2b687836279ea0934da803af66ad96f2c40c5",
+  "deployer": "GC6DYK7JTTSWANCM7QKW4YTUE2HMRNS2LCXKRKFUVNIGQFVAYHOTEWSW",
+  "deployedAt": "2026-12-18T12:00:06Z"
+}
