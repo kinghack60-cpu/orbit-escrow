@@ -7,25 +7,41 @@ on:
 
 jobs:
   contract:
-    name: Contract tests
+    name: contract
     runs-on: ubuntu-latest
+    env:
+      STELLAR_CLI_VERSION: 30.1.0
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32v1-none
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: contracts/escrow
       - name: Test
         run: cargo test --manifest-path contracts/escrow/Cargo.toml
+      # soroban-sdk 30 refuses to build a contract with plain cargo; it wants
+      # the cli so the wasm it produces matches what gets deployed.
+      - name: Install stellar-cli
+        run: |
+          curl -sSfL -o stellar.tar.gz "https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          tar xzf stellar.tar.gz
+          sudo install -m 0755 stellar /usr/local/bin/stellar
+          stellar --version
       - name: Build wasm
-        run: cargo build --manifest-path contracts/escrow/Cargo.toml --target wasm32v1-none --release
+        run: stellar contract build
 
   app:
-    name: App build
+    name: app
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+          cache: npm
+      - run: npm ci
+      - run: npm run lint --workspace app
+      - run: npm test --workspace app
       - run: npm run build
