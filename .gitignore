@@ -12,3 +12,6 @@ dist
 .env
 .env.*
 !.env.example
+
+# Soroban test snapshots
+contracts/*/test_snapshots/
