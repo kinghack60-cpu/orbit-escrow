@@ -355,3 +355,144 @@ fn unknown_orders_are_reported_not_panicked() {
     assert_eq!(client.try_stage_count(&99), Err(Ok(Error::OrderNotFound)));
     assert_eq!(client.version(), 1);
 }
+
+#[test]
+fn the_escrowed_view_follows_the_deposit_through_the_lifecycle() {
+    let ctx = setup();
+    let client = EscrowClient::new(&ctx.env, &ctx.contract);
+    let workshop = Address::generate(&ctx.env);
+    let customer = Address::generate(&ctx.env);
+    let arbiter = Address::generate(&ctx.env);
+
+    let id = client.create_order(
+        &workshop,
+        &customer,
+        &arbiter,
+        &ctx.token,
+        &DEPOSIT,
+        &(NOW + 30 * DAY),
+        &hash(&ctx.env, 1),
+    );
+
+    // Nothing is held until the customer actually pays.
+    assert_eq!(client.escrowed(&id), 0);
+
+    token::StellarAssetClient::new(&ctx.env, &ctx.token).mint(&customer, &20_000);
+    client.fund(&id);
+    assert_eq!(client.escrowed(&id), DEPOSIT);
+
+    client.post_stage(&id, &hash(&ctx.env, 2));
+    client.confirm_delivery(&id);
+    assert_eq!(client.escrowed(&id), 0);
+}
+
+#[test]
+fn funding_moves_the_deposit_and_release_pays_the_workshop() {
+    let ctx = setup();
+    let client = EscrowClient::new(&ctx.env, &ctx.contract);
+    let token_client = token::Client::new(&ctx.env, &ctx.token);
+    let workshop = Address::generate(&ctx.env);
+    let customer = Address::generate(&ctx.env);
+    let arbiter = Address::generate(&ctx.env);
+    token::StellarAssetClient::new(&ctx.env, &ctx.token).mint(&customer, &20_000);
+
+    let id = client.create_order(
+        &workshop,
+        &customer,
+        &arbiter,
+        &ctx.token,
+        &DEPOSIT,
+        &(NOW + 30 * DAY),
+        &hash(&ctx.env, 1),
+    );
+
+    client.fund(&id);
+    assert_eq!(token_client.balance(&customer), 20_000 - DEPOSIT);
+    assert_eq!(token_client.balance(&ctx.contract), DEPOSIT);
+    assert_eq!(token_client.balance(&workshop), 0);
+
+    client.post_stage(&id, &hash(&ctx.env, 2));
+    client.confirm_delivery(&id);
+    assert_eq!(token_client.balance(&workshop), DEPOSIT);
+    assert_eq!(token_client.balance(&ctx.contract), 0);
+}
+
+#[test]
+fn stage_proofs_are_rejected_before_the_deposit_is_paid() {
+    let ctx = setup();
+    let client = EscrowClient::new(&ctx.env, &ctx.contract);
+    let workshop = Address::generate(&ctx.env);
+    let customer = Address::generate(&ctx.env);
+    let arbiter = Address::generate(&ctx.env);
+
+    let id = client.create_order(
+        &workshop,
+        &customer,
+        &arbiter,
+        &ctx.token,
+        &DEPOSIT,
+        &(NOW + 30 * DAY),
+        &hash(&ctx.env, 1),
+    );
+
+    assert_eq!(
+        client.try_post_stage(&id, &hash(&ctx.env, 2)),
+        Err(Ok(Error::WrongStatus))
+    );
+}
+
+#[test]
+fn the_workshop_can_keep_posting_evidence_during_a_dispute() {
+    let ctx = setup();
+    let client = EscrowClient::new(&ctx.env, &ctx.contract);
+    let (id, workshop, _, _) = funded_order(&ctx);
+
+    client.post_stage(&id, &hash(&ctx.env, 1));
+    client.raise_dispute(&id, &workshop, &hash(&ctx.env, 9));
+
+    // A dispute freezes the money, not the record: the workshop can still add
+    // evidence while the arbiter is deciding.
+    let index = client.post_stage(&id, &hash(&ctx.env, 2));
+    assert_eq!(index, 1);
+    assert_eq!(client.get_stage(&id, &1).prev_hash, hash(&ctx.env, 1));
+    assert_eq!(client.get_order(&id).status, Status::Disputed);
+}
+
+#[test]
+fn the_refund_window_opens_after_the_deadline_not_at_it() {
+    let ctx = setup();
+    let client = EscrowClient::new(&ctx.env, &ctx.contract);
+    let (id, _, customer, _) = funded_order(&ctx);
+    let deadline = client.get_order(&id).delivery_deadline;
+
+    ctx.env.ledger().set_timestamp(deadline);
+    assert_eq!(client.try_claim_refund(&id), Err(Ok(Error::DeadlineNotPassed)));
+
+    ctx.env.ledger().set_timestamp(deadline + 1);
+    client.claim_refund(&id);
+    assert_eq!(client.get_order(&id).status, Status::Refunded);
+    assert_eq!(
+        token::Client::new(&ctx.env, &ctx.token).balance(&customer),
+        20_000
+    );
+}
+
+#[test]
+fn a_resolved_dispute_closes_the_order() {
+    let ctx = setup();
+    let client = EscrowClient::new(&ctx.env, &ctx.contract);
+    let (id, workshop, customer, _) = funded_order(&ctx);
+
+    client.post_stage(&id, &hash(&ctx.env, 1));
+    client.raise_dispute(&id, &customer, &hash(&ctx.env, 9));
+    client.resolve_dispute(&id, &true);
+
+    assert_eq!(client.get_order(&id).status, Status::Released);
+    assert_eq!(
+        token::Client::new(&ctx.env, &ctx.token).balance(&workshop),
+        DEPOSIT
+    );
+    assert_eq!(client.try_resolve_dispute(&id, &false), Err(Ok(Error::WrongStatus)));
+    assert_eq!(client.try_claim_refund(&id), Err(Ok(Error::WrongStatus)));
+    assert_eq!(client.try_confirm_delivery(&id), Err(Ok(Error::WrongStatus)));
+}
