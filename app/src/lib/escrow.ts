@@ -50,7 +50,7 @@ function statusOf(value: unknown): Status {
   return name as Status;
 }
 
-function decodeOrder(raw: Raw): Order {
+export function decodeOrder(raw: Raw): Order {
   return {
     id: Number(raw.id),
     workshop: String(raw.workshop),
@@ -68,7 +68,7 @@ function decodeOrder(raw: Raw): Order {
   };
 }
 
-function decodeStage(raw: Raw): StageProof {
+export function decodeStage(raw: Raw): StageProof {
   return {
     index: Number(raw.index),
     imageHash: toHex(raw.image_hash),
