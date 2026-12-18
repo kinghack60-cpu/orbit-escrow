@@ -1,0 +1,14 @@
+# Rust
+target
+
+# Node
+node_modules
+dist
+*.local
+
+# Local settings
+.soroban
+.stellar
+.env
+.env.*
+!.env.example
